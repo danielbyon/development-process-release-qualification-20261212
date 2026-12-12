@@ -3,10 +3,24 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 jobs:
-  historical-check:
+  qualification-required-ci:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
-      - run: echo "historical synthetic workflow"
+      - name: Record the App-created PR check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$EVENT_NAME" = "pull_request"
+          test -n "$PR_NUMBER"
+          test -n "$PR_HEAD_SHA"
+          {
+            printf 'event=%s\n' "$EVENT_NAME"
+            printf 'pr_number=%s\n' "$PR_NUMBER"
+            printf 'pr_head_sha=%s\n' "$PR_HEAD_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"

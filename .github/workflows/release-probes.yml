@@ -1,0 +1,146 @@
+name: Restricted-token release probes
+on:
+  workflow_dispatch:
+    inputs:
+      draft_tag:
+        description: Synthetic tag for the restricted-token draft-create observation
+        required: false
+        type: string
+      draft_target_sha:
+        description: Exact historical fixture commit for the draft-create observation
+        required: false
+        type: string
+      publish_release_id:
+        description: Existing synthetic draft release ID for the publication observation
+        required: false
+        type: string
+      publish_tag:
+        description: Expected tag of the existing synthetic draft
+        required: false
+        type: string
+      publish_target_sha:
+        description: Expected exact target commit of the existing synthetic draft
+        required: false
+        type: string
+permissions: {}
+jobs:
+  draft-create:
+    if: ${{ inputs.draft_tag != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release-operations
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Require Owner authorization and capture run provenance
+        env:
+          API_URL: ${{ github.api_url }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR_ID: ${{ github.actor_id }}
+          ACTOR_LOGIN: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$ACTOR_ID" = "327737"
+          test "$ACTOR_LOGIN" = "danielbyon"
+          test "$TRIGGERING_ACTOR" = "danielbyon"
+          test "$RUN_ATTEMPT" = "1"
+          run=$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          printf '%s\n' "$run" | jq -e '
+            .actor.id == 327737
+            and .triggering_actor.id == 327737
+            and .run_attempt == 1' >/dev/null
+      - name: Create a draft against the exact synthetic historical commit
+        env:
+          API_URL: ${{ github.api_url }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.draft_tag }}
+          TARGET_SHA: ${{ inputs.draft_target_sha }}
+        run: |
+          set -euo pipefail
+          test -n "$TAG"
+          test -n "$TARGET_SHA"
+          payload=$(jq -n --arg tag "$TAG" --arg target "$TARGET_SHA" '{
+            tag_name: $tag,
+            target_commitish: $target,
+            name: $tag,
+            draft: true,
+            generate_release_notes: true
+          }')
+          response=$(curl --fail-with-body --silent --show-error \
+            -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Content-Type: application/json" \
+            "$API_URL/repos/$GITHUB_REPOSITORY/releases" \
+            --data "$payload")
+          printf '%s\n' "$response" | jq '{id, tag_name, target_commitish, draft, author: .author.login}' >> "$GITHUB_STEP_SUMMARY"
+  publish-existing-draft:
+    if: ${{ inputs.publish_release_id != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release-operations
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Require Owner authorization and capture run provenance
+        env:
+          API_URL: ${{ github.api_url }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR_ID: ${{ github.actor_id }}
+          ACTOR_LOGIN: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$ACTOR_ID" = "327737"
+          test "$ACTOR_LOGIN" = "danielbyon"
+          test "$TRIGGERING_ACTOR" = "danielbyon"
+          test "$RUN_ATTEMPT" = "1"
+          run=$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          printf '%s\n' "$run" | jq -e '
+            .actor.id == 327737
+            and .triggering_actor.id == 327737
+            and .run_attempt == 1' >/dev/null
+      - name: Publish the exact existing synthetic historical draft
+        env:
+          API_URL: ${{ github.api_url }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.publish_release_id }}
+          TAG: ${{ inputs.publish_tag }}
+          TARGET_SHA: ${{ inputs.publish_target_sha }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_ID"
+          before=$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API_URL/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          printf '%s\n' "$before" | jq -e --arg tag "$TAG" '
+            .draft == true and .tag_name == $tag' >/dev/null
+          payload='{"draft":false}'
+          published=$(curl --fail-with-body --silent --show-error \
+            -X PATCH \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Content-Type: application/json" \
+            "$API_URL/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            --data "$payload")
+          printf '%s\n' "$published" | jq -e --arg tag "$TAG" '
+            .draft == false and .tag_name == $tag' >/dev/null
+          printf '%s\n' "$published" | jq '{id, tag_name, target_commitish, draft, immutable, author: .author.login}' >> "$GITHUB_STEP_SUMMARY"
