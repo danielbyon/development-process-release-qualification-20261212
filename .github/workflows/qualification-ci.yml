@@ -1,0 +1,12 @@
+name: Qualification CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  historical-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - run: echo "historical synthetic workflow"
