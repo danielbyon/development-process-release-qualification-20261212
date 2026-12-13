@@ -34,18 +34,26 @@ jobs:
             -H "Authorization: Bearer $APP_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "$API_URL/repos/$REPOSITORY/rulesets")
-          printf '%s\n' "$rulesets" | jq -e '
-            any(.[]; .name == "sandbox-main-strict"
-              and .enforcement == "active"
-              and (.bypass_actors | length) == 0
-              and (.conditions.ref_name.include | index("refs/heads/main") != null)
-              and any(.rules[]; .type == "pull_request")
-              and any(.rules[]; .type == "deletion")
-              and any(.rules[]; .type == "required_status_checks"
-                and .parameters.strict_required_status_checks_policy == true
-                and any(.parameters.required_status_checks[];
-                  .context == "qualification-required-ci"
-                  and .integration_id == 15368)))' >/dev/null
+          ruleset_id=$(printf '%s\n' "$rulesets" | jq -er '
+            [.[] | select(.name == "sandbox-main-strict" and .enforcement == "active")]
+            | if length == 1 then .[0].id else empty end')
+          test -n "$ruleset_id"
+          ruleset=$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $APP_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API_URL/repos/$REPOSITORY/rulesets/$ruleset_id")
+          printf '%s\n' "$ruleset" | jq -e '
+            .name == "sandbox-main-strict"
+            and .enforcement == "active"
+            and (.bypass_actors | length) == 0
+            and (.conditions.ref_name.include | index("refs/heads/main") != null)
+            and any(.rules[]; .type == "pull_request")
+            and any(.rules[]; .type == "deletion")
+            and any(.rules[]; .type == "required_status_checks"
+              and .parameters.strict_required_status_checks_policy == true
+              and any(.parameters.required_status_checks[];
+                .context == "qualification-required-ci"
+                and .integration_id == 15368)))' >/dev/null
           actions=$(curl --fail-with-body --silent --show-error \
             -H "Authorization: Bearer $APP_TOKEN" \
             -H "Accept: application/vnd.github+json" \
