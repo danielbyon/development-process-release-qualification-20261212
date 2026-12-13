@@ -53,7 +53,7 @@ jobs:
               and .parameters.strict_required_status_checks_policy == true
               and any(.parameters.required_status_checks[];
                 .context == "qualification-required-ci"
-                and .integration_id == 15368)))' >/dev/null
+                and .integration_id == 15368))' >/dev/null
           actions=$(curl --fail-with-body --silent --show-error \
             -H "Authorization: Bearer $APP_TOKEN" \
             -H "Accept: application/vnd.github+json" \
