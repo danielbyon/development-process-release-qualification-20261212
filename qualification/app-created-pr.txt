@@ -1,0 +1,1 @@
+Synthetic change used only to verify that an App-created pull request starts the required GitHub Actions check without workflow approval.
