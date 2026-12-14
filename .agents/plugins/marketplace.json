@@ -1,4 +1,19 @@
 {
   "name": "danielbyon-development-process",
-  "plugins": []
+  "plugins": [
+    {
+      "name": "development-process",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/danielbyon/development-process-release-qualification-20261212.git",
+        "path": "./plugins/development-process",
+        "ref": "v0.1.0"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
 }
